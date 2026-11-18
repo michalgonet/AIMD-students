@@ -1,0 +1,19 @@
+[project]
+name = "aimd2"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "highdicom>=0.28",
+    "marimo>=0.25",
+    "matplotlib>=3.9",
+    "nibabel>=5.2",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pydicom>=3.0",
+    "pylibjpeg>=2.0",
+    "pylibjpeg-libjpeg>=2.3",
+    "pylibjpeg-openjpeg>=2.4",
+    "scipy>=1.13",
+    "simpleitk>=2.4",
+]
