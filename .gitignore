@@ -4,3 +4,4 @@ __pycache__/
 __marimo__/
 outputs/*
 !outputs/.gitkeep
+.idea
