@@ -14,6 +14,8 @@ dependencies = [
     "pylibjpeg>=2.0",
     "pylibjpeg-libjpeg>=2.3",
     "pylibjpeg-openjpeg>=2.4",
+    "scikit-image>=0.24",
+    "scikit-learn>=1.5",
     "scipy>=1.13",
     "simpleitk>=2.4",
 ]

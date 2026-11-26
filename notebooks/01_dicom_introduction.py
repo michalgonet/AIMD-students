@@ -1,12 +1,17 @@
 import marimo
 
 __generated_with = "0.25.2"
-app = marimo.App(width="medium", app_title="01 · What is DICOM?")
+app = marimo.App(
+    width="medium",
+    app_title="01 · What is DICOM?",
+    layout_file="layouts/01_dicom_introduction.slides.json",
+)
 
 
 @app.cell
 def _():
     import marimo as mo
+
     return (mo,)
 
 
@@ -253,7 +258,7 @@ def _(DATA, pydicom):
                 "_img": preview(_d),
             }
         )
-    return gallery, np
+    return (gallery,)
 
 
 @app.cell
