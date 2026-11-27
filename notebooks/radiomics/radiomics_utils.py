@@ -517,3 +517,38 @@ def make_lesion_dataset(n_patients: int = 120, seed: int = 0, scanner_mix=("A",)
                 {"image": image, "mask": mask, "label": label, "patient_id": f"P{pid:03d}", "scanner": scanner}
             )
     return cases
+
+
+def save_lesions(path: str | Path, cases: list[dict], pad: int = 3):
+    """Save a list of lesion dicts to a compressed ``.npz`` file.
+
+    3D arrays are cropped to the bounding box of ``mask`` (plus ``pad`` voxels)
+    to keep the file small; all other values are stored as per-case columns.
+    """
+    arrays, meta = {}, {}
+    for i, case in enumerate(cases):
+        sl = ndi.find_objects(case["mask"].astype(np.uint8))[0]
+        sl = tuple(slice(max(s.start - pad, 0), s.stop + pad) for s in sl)
+        for key, value in case.items():
+            if isinstance(value, np.ndarray) and value.ndim == 3:
+                arrays[f"{i:04d}/{key}"] = value[sl]
+            else:
+                meta.setdefault(key, []).append(value)
+    arrays.update({f"meta/{k}": np.asarray(v) for k, v in meta.items()})
+    np.savez_compressed(path, n_cases=len(cases), **arrays)
+
+
+def load_lesions(path: str | Path) -> list[dict]:
+    """Load lesions saved with :func:`save_lesions` as a list of dicts."""
+    with np.load(path) as f:
+        n = int(f["n_cases"])
+        cases = [{} for _ in range(n)]
+        for name in f.files:
+            if name.startswith("meta/"):
+                key = name[5:]
+                for case, v in zip(cases, f[name].tolist()):
+                    case[key] = v
+            elif "/" in name:
+                i, key = name.split("/", 1)
+                cases[int(i)][key] = f[name]
+    return cases

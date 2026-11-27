@@ -37,7 +37,7 @@ def _(mo):
 
     ### Rules
 
-    * **Your own dataset.** Enter your student index number in `STUDENT_ID` in the cell below. It is used as the starting point (the *seed*) of the random generator that simulates the lesions, so every student gets a slightly different dataset. Your numbers will therefore not be exactly the same as your colleagues' numbers. This is intentional: the conclusions should be the same, but the numbers must come from your own work.
+    * **Data.** All students work on the same data, stored in the repository: the CT scan with organ masks (`data/radiomics/`) and two sets of simulated liver lesions (`data/radiomics/homework/`). The cell below loads the lesions; Task 1 loads the CT.
     * **Code.** Complete every cell marked `TODO`. Each task ends with a few **result variables** that start with the value `None` and that you have to fill in, for example `most_similar_organs`. Before you submit, check that none of them is still `None`.
     * **Answers.** Every task ends with **questions**. Write your answers in the markdown cell under the task, in full sentences. Support every answer with evidence from your own results: a number, a table or a plot. An answer without evidence gets no points, even if it is correct.
     * **Readability.** Add a short comment wherever a step of your code is not obvious.
@@ -57,9 +57,20 @@ def _(mo):
 
 
 @app.cell
-def _():
-    STUDENT_ID = 0  # TODO: replace 0 with your student index number
-    return (STUDENT_ID,)
+def _(DATA, ru):
+    # The simulated lesions used in Tasks 3 and 4 (the same for every student).
+    # Each lesion is a dict; images and masks are small 3D arrays on 1 mm voxels.
+    t3_lesions = ru.load_lesions(DATA / "radiomics" / "homework" / "task3_two_scanners.npz")
+    hw_cases = ru.load_lesions(DATA / "radiomics" / "homework" / "task4_two_hospitals.npz")
+
+    {
+        "Task 3 lesions": len(t3_lesions),
+        "Task 3 keys": sorted(t3_lesions[0]),
+        "Task 4 lesions": len(hw_cases),
+        "Task 4 patients": len({c["patient_id"] for c in hw_cases}),
+        "Task 4 keys": sorted(hw_cases[0]),
+    }
+    return
 
 
 @app.cell(hide_code=True)
@@ -182,11 +193,11 @@ def _(mo):
     mo.md(r"""
     ## Task 3 — Robustness to segmentation and scanner (10 points)
 
-    **The question of this task.** Task 2 looked at the settings, which we can fix and report. Two other sources of variability are much harder to control: the **reader**, who draws the mask slightly differently each time, and the **scanner**, which adds its own noise and sharpness. Here you measure, for every feature, how robust it is against each of the two, on your own simulated lesions. The features that survive both tests are the ones we can trust in a study that uses data from several hospitals, and you will use them again in Task 4. The reader part repeats Sections 6.3–6.4 of Block 6, so most of the code can be copied from there. The scanner part is new, but it uses the same ICC function.
+    **The question of this task.** Task 2 looked at the settings, which we can fix and report. Two other sources of variability are much harder to control: the **reader**, who draws the mask slightly differently each time, and the **scanner**, which adds its own noise and sharpness. Here you measure, for every feature, how robust it is against each of the two, on the simulated lesions. The features that survive both tests are the ones we can trust in a study that uses data from several hospitals, and you will use them again in Task 4. The reader part repeats Sections 6.3–6.4 of Block 6, so most of the code can be copied from there. The scanner part is new, but it uses the same ICC function.
 
     **What to do, step by step.**
 
-    1. **Simulate 40 lesions, each on both scanners.** For `k = 0, 1, ..., 39`, simulate lesion `k` twice: once with `ru.make_lesion(rng, malignant, scanner="A")` and once with `scanner="B"`. Each time create a fresh generator from the same seed, `rng = np.random.default_rng(STUDENT_ID * 1000 + k)`. Why this works: `ru.make_lesion` first draws the lesion itself (its size, shape, density and necrosis) and only at the very end draws the noise of the scanner. Two generators created from the same seed produce the same sequence of random numbers, so both calls create exactly the same lesion with the same mask, and only the noise differs. `scanner="A"` adds mild noise that is smooth from voxel to voxel, imitating a soft reconstruction kernel; `scanner="B"` adds stronger noise that is independent from voxel to voxel, imitating a sharp kernel. This is the same patient scanned on two machines, something that is almost impossible to obtain with real patients. Make every second lesion malignant (`malignant=bool(k % 2)`), so that you have 20 benign and 20 malignant lesions.
+    1. **The data: 40 lesions, each on both scanners.** Use `t3_lesions`, loaded at the top of the notebook. It is a list of 40 dictionaries, one per lesion, with the keys `image_A`, `image_B`, `mask`, `label` (1 = malignant) and `lesion_id`. Every lesion was simulated twice with `ru.make_lesion`: once on scanner A and once on scanner B, from the same random seed. `ru.make_lesion` first draws the lesion itself (its size, shape, density and necrosis) and only at the very end draws the noise of the scanner, so both images show exactly the same lesion with the same `mask`, and only the noise differs. Scanner A adds mild noise that is smooth from voxel to voxel, imitating a soft reconstruction kernel; scanner B adds stronger noise that is independent from voxel to voxel, imitating a sharp kernel. This is the same patient scanned on two machines, something that is almost impossible to obtain with real patients. Every second lesion is malignant, so there are 20 benign and 20 malignant lesions.
     2. **Robustness to the reader.** Use only the scanner A images. As in Section 6.3, simulate three readers for every lesion: a mask that is one voxel too small (`ndi.binary_erosion(mask)`), the exact mask, and a mask that is one voxel too large (`ndi.binary_dilation(mask)`). Compute all features for each of the three masks with `ru.extract_features(image, reader_mask, (1.0, 1.0, 1.0), bin_width=10)`. Then, for each feature, build a table with 40 rows (the lesions) and 3 columns (the readers) and compute its ICC with `icc_2_1`. Copy the function `icc_2_1` from Section 6.4 into the code cell below, replacing the placeholder. Store the results in a pandas Series `seg_icc` with the feature names as the index.
     3. **Robustness to the scanner.** Now keep the exact mask and change the scanner. Compute all features once on the scanner A image and once on the scanner B image of each lesion. For each feature, build a table with 40 rows and 2 columns (scanner A and scanner B), compute its ICC, and store the results in a pandas Series `scanner_icc`.
     4. **Show both results in one plot.** Make a scatter plot with one point per feature: the x position is its ICC for the readers (`seg_icc`) and the y position is its ICC for the scanners (`scanner_icc`). Colour the points by feature family. Draw a dashed vertical line and a dashed horizontal line at an ICC of 0.75, the usual threshold for "good" reliability (Section 6.4). The two lines split the plot into four quadrants. The top-right quadrant contains the features that are robust to both sources. Write the feature names next to the points in that quadrant.
@@ -246,7 +257,7 @@ def _(mo):
     * **Hospital A** uses scanner A, which has a smooth reconstruction kernel. It is a *screening centre*: it examines many people without symptoms, so only about **30 %** of its lesions are malignant.
     * **Hospital B** uses scanner B, which has a sharp kernel with more noise. It is a *cancer centre*: patients are sent there because cancer is already suspected, so about **70 %** of its lesions are malignant.
 
-    The lesions themselves are biologically the same in both hospitals; a malignant lesion looks the same whichever hospital it comes from. Only two things differ: the scanner and the proportion of malignant lesions. The cell below simulates this dataset from your `STUDENT_ID`.
+    The lesions themselves are biologically the same in both hospitals; a malignant lesion looks the same whichever hospital it comes from. Only two things differ: the scanner and the proportion of malignant lesions. This dataset is `hw_cases`, loaded at the top of the notebook: a list of 197 lesions from 150 patients, each a dictionary with the keys `image`, `mask`, `label` (1 = malignant), `patient_id` and `scanner`.
 
     **What a confounder is.** In this dataset, "scanned on scanner B" and "malignant" occur together much more often than chance would predict, even though the scanner does not cause cancer. A variable that is linked both to the outcome and to the data in this way is called a **confounder**. It is dangerous because a model can get good results by recognising the confounder instead of the disease. Here, a model can learn "sharp noise, so probably hospital B, so probably malignant". Such a model looks good on this dataset but fails in any hospital where the proportions are different. In this task you build such a model on purpose, measure how much of its performance comes from the confounder, and try two ways of removing it.
 
@@ -278,19 +289,6 @@ def _(mo):
 
     (e) A third hospital, with a scanner you do not know, wants to use your model. Which of your models would you give them, and what would you do before the model is used on their patients?
     """)
-    return
-
-
-@app.cell
-def _(STUDENT_ID, mo, ru):
-    with mo.status.spinner("Simulating the two-hospital dataset..."):
-        hw_cases = ru.make_lesion_dataset(
-            n_patients=150,
-            seed=STUDENT_ID,
-            scanner_mix=("A", "B"),
-            malignant_rate={"A": 0.3, "B": 0.7},
-        )
-    {"lesions": len(hw_cases), "patients": len({c["patient_id"] for c in hw_cases})}
     return
 
 
